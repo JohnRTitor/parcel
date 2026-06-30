@@ -74,7 +74,15 @@ class InstallerApiImpl(private val context: Context, private val messenger: Bina
                 val parsedUri = if (uri.startsWith("/")) Uri.fromFile(java.io.File(uri)) else Uri.parse(uri)
                 val urisToInstall = listOf(parsedUri)
                 
-                val installer = SessionInstaller()
+                val hasInstallPackages = context.checkSelfPermission(android.Manifest.permission.INSTALL_PACKAGES) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                val installer = if (hasInstallPackages) {
+                    dev.masum.parcel.installer.SessionInstaller()
+                } else if (dev.masum.parcel.installer.ShizukuInstaller().isAvailable(context)) {
+                    dev.masum.parcel.installer.ShizukuInstaller()
+                } else {
+                    dev.masum.parcel.installer.SessionInstaller()
+                }
+                
                 installer.install(context, urisToInstall).collect { event ->
                     withContext(Dispatchers.Main) {
                         when (event) {

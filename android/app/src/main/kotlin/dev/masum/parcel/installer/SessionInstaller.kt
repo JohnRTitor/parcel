@@ -25,51 +25,36 @@ class SessionInstaller : InstallerBackend {
         var sessionId = -1
         var session: PackageInstaller.Session? = null
         
-        val receiverAction = "dev.masum.parcel.INSTALL_COMPLETE_${UUID.randomUUID()}"
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == receiverAction) {
-                    val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-                    val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-                    
-                    when (status) {
-                        PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                            val confirmIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-                            } else {
-                                @Suppress("DEPRECATION")
-                                intent.getParcelableExtra(Intent.EXTRA_INTENT)
-                            }
-                            if (confirmIntent != null) {
-                                confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                context.startActivity(confirmIntent)
-                                trySend(InstallEvent.Log("INFO", "SessionInstaller", "Prompting user..."))
-                                trySend(InstallEvent.Progress(1.0, "Waiting for confirmation"))
-                            } else {
-                                trySend(InstallEvent.Complete(false, "Missing confirmation intent"))
-                                close()
-                            }
-                        }
-                        PackageInstaller.STATUS_SUCCESS -> {
-                            trySend(InstallEvent.Log("INFO", "SessionInstaller", "Install succeeded!"))
-                            trySend(InstallEvent.Complete(true, null))
-                            close()
-                        }
-                        else -> {
-                            trySend(InstallEvent.Log("ERROR", "SessionInstaller", "Install failed: $message ($status)"))
-                            trySend(InstallEvent.Complete(false, message ?: "Unknown error ($status)"))
-                            close()
-                        }
+        val receiver = LocalIntentReceiver { status, message, intent ->
+            when (status) {
+                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                    val confirmIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                    }
+                    if (confirmIntent != null) {
+                        confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(confirmIntent)
+                        trySend(InstallEvent.Log("INFO", "SessionInstaller", "Prompting user..."))
+                        trySend(InstallEvent.Progress(1.0, "Waiting for confirmation"))
+                    } else {
+                        trySend(InstallEvent.Complete(false, "Missing confirmation intent"))
+                        close()
                     }
                 }
+                PackageInstaller.STATUS_SUCCESS -> {
+                    trySend(InstallEvent.Log("INFO", "SessionInstaller", "Install succeeded!"))
+                    trySend(InstallEvent.Complete(true, null))
+                    close()
+                }
+                else -> {
+                    trySend(InstallEvent.Log("ERROR", "SessionInstaller", "Install failed: $message ($status)"))
+                    trySend(InstallEvent.Complete(false, message ?: "Unknown error ($status)"))
+                    close()
+                }
             }
-        }
-        
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(receiver, IntentFilter(receiverAction), Context.RECEIVER_EXPORTED)
-        } else {
-            @Suppress("UnspecifiedRegisterReceiverFlag")
-            context.registerReceiver(receiver, IntentFilter(receiverAction))
         }
 
         try {
@@ -100,17 +85,7 @@ class SessionInstaller : InstallerBackend {
             trySend(InstallEvent.Progress(1.0, "Committing session"))
             trySend(InstallEvent.Log("INFO", "SessionInstaller", "Committing session..."))
             
-            val intent = Intent(receiverAction).apply {
-                setPackage(context.packageName)
-            }
-            val pendingIntent = PendingIntent.getBroadcast(
-                context, 
-                sessionId, 
-                intent, 
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-            )
-            
-            session.commit(pendingIntent.intentSender)
+            session.commit(receiver.intentSender)
         } catch (e: Exception) {
             trySend(InstallEvent.Log("ERROR", "SessionInstaller", "Exception: ${e.message}"))
             trySend(InstallEvent.Complete(false, e.message))
@@ -121,7 +96,7 @@ class SessionInstaller : InstallerBackend {
         }
         
         awaitClose {
-            context.unregisterReceiver(receiver)
+            // Nothing to unregister anymore
         }
     }
 }

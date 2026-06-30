@@ -7,8 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
 import android.os.Build
-import java.io.File
-import java.io.FileInputStream
+import android.net.Uri
 import java.util.UUID
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -19,7 +18,7 @@ class SessionInstaller : InstallerBackend {
 
     override fun isAvailable(context: Context): Boolean = true
 
-    override suspend fun install(context: Context, splits: List<File>): Flow<InstallEvent> = callbackFlow {
+    override suspend fun install(context: Context, uris: List<Uri>): Flow<InstallEvent> = callbackFlow {
         val packageInstaller = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         
@@ -78,15 +77,23 @@ class SessionInstaller : InstallerBackend {
             sessionId = packageInstaller.createSession(params)
             session = packageInstaller.openSession(sessionId)
             
-            splits.forEachIndexed { index, file ->
-                trySend(InstallEvent.Progress(index.toDouble() / splits.size, "Writing ${file.name}"))
-                trySend(InstallEvent.Log("INFO", "SessionInstaller", "Writing ${file.name} (${file.length()} bytes)"))
+            uris.forEachIndexed { index, uri ->
+                trySend(InstallEvent.Progress(index.toDouble() / uris.size, "Writing part ${index + 1}"))
+                trySend(InstallEvent.Log("INFO", "SessionInstaller", "Writing ${uri}"))
                 
-                session.openWrite(file.name, 0, file.length()).use { output ->
-                    FileInputStream(file).use { input ->
-                        input.copyTo(output)
+                val input = if (uri.scheme == "file") {
+                    java.io.FileInputStream(java.io.File(uri.path!!))
+                } else {
+                    context.contentResolver.openInputStream(uri)
+                }
+
+                input?.use { stream ->
+                    session.openWrite("split_$index.apk", 0, -1).use { output ->
+                        stream.copyTo(output)
+                        session.fsync(output)
                     }
-                    session.fsync(output)
+                } ?: run {
+                    throw Exception("Could not open input stream for $uri")
                 }
             }
             

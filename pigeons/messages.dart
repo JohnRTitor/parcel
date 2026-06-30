@@ -15,6 +15,9 @@ abstract class InstallerApi {
   @async String startInstall(String uri, String backend, List<String> selectedSplits);
   @async String getInstallProgress(String sessionId);
   @async void cancelInstall(String sessionId);
+  
+  bool canRequestPackageInstalls();
+  void requestPackageInstallsPermission();
 }
 
 // ── App Manager API ────────────────────────────────────

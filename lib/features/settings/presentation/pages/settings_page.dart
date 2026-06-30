@@ -11,7 +11,9 @@ class SettingsPage extends StatelessWidget {
         children: [
           SwitchListTile(
             title: const Text('Use Shizuku API (if available)'),
-            subtitle: const Text('Allows background installation without prompts'),
+            subtitle: const Text(
+              'Allows background installation without prompts',
+            ),
             value: true,
             onChanged: (val) {
               // TODO: save setting

@@ -2,10 +2,7 @@ class SplitApkInfo {
   final String name;
   final int sizeBytes;
 
-  const SplitApkInfo({
-    required this.name,
-    required this.sizeBytes,
-  });
+  const SplitApkInfo({required this.name, required this.sizeBytes});
 
   factory SplitApkInfo.fromJson(Map<String, dynamic> json) {
     return SplitApkInfo(

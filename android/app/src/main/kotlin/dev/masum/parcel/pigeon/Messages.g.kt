@@ -68,6 +68,8 @@ interface InstallerApi {
   fun startInstall(uri: String, backend: String, selectedSplits: List<String>, callback: (Result<String>) -> Unit)
   fun getInstallProgress(sessionId: String, callback: (Result<String>) -> Unit)
   fun cancelInstall(sessionId: String, callback: (Result<Unit>) -> Unit)
+  fun canRequestPackageInstalls(): Boolean
+  fun requestPackageInstallsPermission()
 
   companion object {
     /** The codec used by InstallerApi. */
@@ -192,6 +194,37 @@ interface InstallerApi {
                 reply.reply(MessagesPigeonUtils.wrapResult(null))
               }
             }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.parcel.InstallerApi.canRequestPackageInstalls$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.canRequestPackageInstalls())
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.parcel.InstallerApi.requestPackageInstallsPermission$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.requestPackageInstallsPermission()
+              listOf(null)
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
           }
         } else {
           channel.setMessageHandler(null)

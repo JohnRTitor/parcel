@@ -1,7 +1,7 @@
 package dev.masum.parcel.installer
 
 import android.content.Context
-import java.io.File
+import android.net.Uri
 import kotlinx.coroutines.flow.Flow
 
 sealed class InstallEvent {
@@ -13,5 +13,5 @@ sealed class InstallEvent {
 interface InstallerBackend {
     val name: String
     fun isAvailable(context: Context): Boolean
-    suspend fun install(context: Context, splits: List<File>): Flow<InstallEvent>
+    suspend fun install(context: Context, uris: List<Uri>): Flow<InstallEvent>
 }

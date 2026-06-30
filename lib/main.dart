@@ -5,18 +5,36 @@ import 'core/theme/app_theme.dart';
 import 'features/installer/presentation/pages/install_page.dart';
 import 'features/settings/presentation/pages/settings_page.dart';
 
-void main() {
-  runApp(const ProviderScope(child: ParcelApp()));
+import 'package:shared_preferences/shared_preferences.dart';
+import 'features/onboarding/presentation/pages/onboarding_page.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  final hasCompletedOnboarding =
+      prefs.getBool('hasCompletedOnboarding') ?? false;
+
+  runApp(
+    ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        onboardingCompletedProvider.overrideWithValue(hasCompletedOnboarding),
+      ],
+      child: const ParcelApp(),
+    ),
+  );
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
+  final hasCompletedOnboarding = ref.watch(onboardingCompletedProvider);
   return GoRouter(
-    initialLocation: '/',
+    initialLocation: hasCompletedOnboarding ? '/' : '/onboarding',
     routes: [
       GoRoute(
-        path: '/',
-        builder: (context, state) => const InstallPage(),
+        path: '/onboarding',
+        builder: (context, state) => const OnboardingPage(),
       ),
+      GoRoute(path: '/', builder: (context, state) => const InstallPage()),
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsPage(),
